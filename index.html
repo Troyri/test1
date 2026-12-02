@@ -1,8 +1,7 @@
 from pathlib import Path
-import re
 
-path = Path("/mnt/data/donghyeop_seafood_optimizer.html")
-html = path.read_text(encoding="utf-8")
+base_dir = Path(".")
+html = (base_dir / "donghyeop_seafood_optimizer.html").read_text(encoding="utf-8")
 
 start = html.index("function solve(goal, coins) {")
 end = html.index("\ndocument.getElementById('calculate')", start)
@@ -10,17 +9,12 @@ end = html.index("\ndocument.getElementById('calculate')", start)
 new_solver = r'''function solve(goal, coins) {
   const has3 = coins.includes(279), has4 = coins.includes(378);
 
-  // 3차와 4차를 모두 선택한 경우:
-  // 1) 상자 수를 먼저 최소화하고
-  // 2) 그 상자 수 안에서 3차·4차 개수 차이를 최소화한 뒤
-  // 3) 목표 초과 점수가 가장 작은 조합을 선택한다.
   if (has3 && has4) {
     const maxCoin = Math.max(...coins);
     const boxTotal = Math.ceil(goal / maxCoin);
     const lower = coins.filter(c => c !== 279 && c !== 378);
     let best = null;
 
-    // 차이(d)가 작은 순서로 탐색한다. 처음 해답이 나오는 d가 최소 차이다.
     for (let d = 0; d <= boxTotal && !best; d++) {
       for (const sign of [1, -1]) {
         for (let count3 = 0; count3 + (count3 + d) <= boxTotal; count3++) {
@@ -40,7 +34,6 @@ new_solver = r'''function solve(goal, coins) {
             if (lowerScore < needed) continue;
             lowerCounts = [remaining];
           } else {
-            // 1차(90)와 2차(198)를 섞을 때 점수는 90*m + 108*k.
             const k = Math.max(0, Math.ceil((needed - 90 * remaining) / 108));
             if (k > remaining) continue;
             lowerScore = 90 * (remaining - k) + 198 * k;
@@ -67,7 +60,6 @@ new_solver = r'''function solve(goal, coins) {
     return best;
   }
 
-  // 3차와 4차를 동시에 선택하지 않은 경우: 최소 상자 수, 그다음 초과 점수 최소화.
   const limit = goal + Math.max(...coins) - 1;
   const INF = 0x3fffffff;
   const dp = new Uint32Array(limit + 1);
@@ -101,17 +93,15 @@ new_solver = r'''function solve(goal, coins) {
 }'''
 
 html = html[:start] + new_solver + html[end:]
-# Update visible tie-break explanation.
 html = html.replace(
     "계산 우선순위: ① 목표 점수 이상 달성 ② 총 상자 개수 최소화 ③ 같은 상자 수라면 초과 점수 최소화.",
     "계산 우선순위: ① 목표 점수 이상 달성 ② 총 상자 개수 최소화 ③ 3차·4차를 함께 선택했다면 두 등급의 상자 수 차이 최소화 ④ 조건이 같으면 초과 점수 최소화."
 )
-# Clarify balancing behavior in selection section.
 html = html.replace(
     "여러 등급을 함께 선택할 수 있습니다. 선택하지 않은 등급은 계산에서 제외됩니다.",
     "여러 등급을 함께 선택할 수 있습니다. 3차와 4차를 모두 선택하면 두 등급의 상자 수가 최대한 비슷해지도록 계산합니다. 선택하지 않은 등급은 계산에서 제외됩니다."
 )
 
-out = Path("/mnt/data/donghyeop_seafood_optimizer_v2.html")
+out = base_dir / "index.html"
 out.write_text(html, encoding="utf-8")
-print(f"Updated homepage created: {out} ({out.stat().st_size:,} bytes)")
+print(f"Saved: {out.resolve()} ({out.stat().st_size:,} bytes)")
